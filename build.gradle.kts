@@ -22,10 +22,10 @@ repositories {
 dependencies {
     // Fabric
     minecraft(libs.minecraft)
-    implementation(libs.fabric.loader)
+    modImplementation(libs.fabric.loader)
     mappings("net.fabricmc:yarn:1.21.4+build.7:v2")
     // Meteor
-    implementation(libs.meteor.client)
+    modImplementation(libs.meteor.client)
 }
 
 java {
