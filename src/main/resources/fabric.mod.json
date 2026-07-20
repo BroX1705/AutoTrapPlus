@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "id": "meteor-module",
+  "id": "autotrapplus",
   "version": "${version}",
   "name": "AutoTrapPlus",
   "description": "Meteor Addon for Automatically Trapping Players",
