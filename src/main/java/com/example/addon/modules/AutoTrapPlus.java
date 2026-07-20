@@ -4,6 +4,7 @@ import com.example.addon.AddonTemplate;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.settings.EnumSetting;
 import meteordevelopment.meteorclient.settings.Setting;
+import meteordevelopment.meteorclient.settings.DoubleSetting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.events.render.Render3DEvent;
 import meteordevelopment.orbit.EventHandler;
@@ -36,15 +37,29 @@ public class AutoTrapPlus extends Module {
     );
     @Override
     public void onActivate() {
-        if (mc.player != null) {
-            System.out.println("Player exists");
+        LivingEntity target = getTarget();
+
+        if (target == null) {
+            info("No target found.");
+            return;
         }
+
+        info("Target: " + target.getName().getString());
+        var box = target.getBoundingBox();
     }
     public enum TargetMode {
         Players,
         Hostile,
         All
     }
+    private final Setting<Double> range = sgGeneral.add(
+        new DoubleSetting.Builder()
+            .name("range")
+            .defaultValue(5)
+            .min(1)
+            .sliderMax(20)
+            .build()
+    );
     private LivingEntity getTarget() {
         LivingEntity best = null;
         double bestDistance = Double.MAX_VALUE;
@@ -57,6 +72,8 @@ public class AutoTrapPlus extends Module {
             if (!matchesTarget(living)) continue;
 
             double distance = mc.player.distanceTo(living);
+
+            if (distance > range.get()) continue;
 
             if (distance < bestDistance) {
                 best = living;
