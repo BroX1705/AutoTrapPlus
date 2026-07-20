@@ -1,5 +1,5 @@
 plugins {
-    alias(libs.plugins.fabric.loom)
+    id("fabric-loom") version "1.9-SNAPSHOT"
 }
 
 base {
@@ -23,7 +23,7 @@ dependencies {
     // Fabric
     minecraft(libs.minecraft)
     implementation(libs.fabric.loader)
-
+    mappings("net.fabricmc:yarn:1.21.4+build.7:v2")
     // Meteor
     implementation(libs.meteor.client)
 }
@@ -34,13 +34,9 @@ java {
     }
 }
 
-fun toMinecraftCompat(version: String): String {
-    val match = Regex("""^(\d{2})\.([1-9]\d*)(?:\.([1-9]\d*))?$""")
-        .matchEntire(version)
-        ?: error("Invalid Minecraft version format: $version. Expected YY.D or YY.D.H")
 
-    val (year, drop, _) = match.destructured
-    return "~$year.$drop"
+fun toMinecraftCompat(version: String): String {
+    return version
 }
 
 tasks {

@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "id": "addon-template",
+  "id": "meteor-module",
   "version": "${version}",
-  "name": "Addon Template",
-  "description": "An addon template for Meteor Client addons.",
+  "name": "AutoTrapPlus",
+  "description": "Meteor Addon for Automatically Trapping Players",
   "authors": [
-    "seasnail"
+    "BroX1705"
   ],
   "contact": {
-    "sources": "https://github.com/MeteorDevelopment/meteor-addon-template"
+    "sources": "https://github.com/BroX1705/AutoTrapPlus"
   },
   "icon": "assets/template/icon.png",
   "environment": "client",
