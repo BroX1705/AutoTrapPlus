@@ -1,5 +1,7 @@
 package com.example.addon.modules;
 
+import java.util.List;
+
 import com.example.addon.AddonTemplate;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.settings.EnumSetting;
@@ -9,8 +11,11 @@ import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.events.render.Render3DEvent;
 import meteordevelopment.meteorclient.renderer.ShapeMode;
 import meteordevelopment.meteorclient.utils.render.color.Color;
+import meteordevelopment.meteorclient.utils.world.BlockUtils;
+import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.orbit.EventHandler;
 
+import net.minecraft.item.Items;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.mob.HostileEntity;
@@ -69,6 +74,41 @@ public class AutoTrapPlus extends Module {
         double minY,
         double maxY
     ){}
+    private TrapSpan getSpan(LivingEntity target) {
+        var box = target.getBoundingBox();
+
+        int minX = (int) Math.floor(box.minX);
+        int maxX = (int) Math.floor(box.maxX);
+
+        int minZ = (int) Math.floor(box.minZ);
+        int maxZ = (int) Math.floor(box.maxZ);
+
+        return new TrapSpan(
+            maxX - minX,
+            maxZ - minZ
+        );
+    }
+    public record TrapSpan(
+        int xSpan,
+        int zSpan
+    ) {}
+    private List<BlockPos> getPlacementOrder(
+        TrapPositions trap,
+        LivingEntity target
+    ) {
+        return List.of(
+            trap.roof(),
+
+            trap.north(),
+            trap.south(),
+            trap.east(),
+            trap.west(),
+
+            trap.floor()
+        );
+
+    }
+
     @EventHandler
     private void onRender(Render3DEvent event) {
         LivingEntity target = getTarget();
@@ -80,23 +120,58 @@ public class AutoTrapPlus extends Module {
         renderTrap(event, trap);
     }
     private void renderTrap(Render3DEvent event, TrapPositions trap) {
-        renderBlock(event, trap.floor());
-        renderBlock(event, trap.roof());
+        //Floor = Green
+        renderBlock(event, trap.floor(),
+            new Color(0, 255, 0, 30),
+            new Color(0, 255, 0, 255));
 
-        renderBlock(event, trap.north());
-        renderBlock(event, trap.south());
-        renderBlock(event, trap.east());
-        renderBlock(event, trap.west());
+        //Roof = Red
+        renderBlock(event, trap.roof(),
+            new Color(255, 0, 0, 30),
+            new Color(255, 0, 0, 255));
+
+        // Sides = Yellow
+        Color sideFill = new Color(255, 255, 0, 30);
+        Color sideLine = new Color(255, 255, 0, 255);
+
+        renderBlock(event, trap.north(), sideFill, sideLine);
+        renderBlock(event, trap.south(), sideFill, sideLine);
+        renderBlock(event, trap.east(), sideFill, sideLine);
+        renderBlock(event, trap.west(), sideFill, sideLine);
     }
-    private void renderBlock(Render3DEvent event, BlockPos pos) {
+    private void renderBlock(Render3DEvent event, BlockPos pos, Color side, Color line) {
         event.renderer.box(
             pos,
-            new Color(255, 0, 0, 25),
-            new Color(255, 0, 0, 255),
+            side,
+            line,
             ShapeMode.Both,
             0
         );
     }
+    private void placeTrap(TrapPositions trap, LivingEntity target) {
+        for (BlockPos pos : getPlacementOrder(trap, target)) {
+            place(trap.roof());
+
+            place(trap.north());
+            place(trap.south());
+            place(trap.east());
+            place(trap.west());
+
+            place(trap.floor());
+        }
+    }
+    private void place(BlockPos pos) {
+            BlockUtils.place(
+                pos,
+                InvUtils.findInHotbar(Items.OBSIDIAN),
+                true,
+                100,
+                true,
+                true
+            );
+        }
+
+
     @Override
     public void onActivate() {
         LivingEntity target = getTarget();
@@ -120,6 +195,14 @@ public class AutoTrapPlus extends Module {
         info("East: " + trap.east().toShortString());
         info("South: " + trap.south().toShortString());
         info("West: " + trap.west().toShortString());
+        nfo("minX floor: " + minX);
+        info("maxX floor: " + maxX);
+
+        info("minZ floor: " + minZ);
+        info("maxZ floor: " + maxZ);
+
+
+        placeTrap(trap, target);
     }
     public enum TargetMode {
         Players,
