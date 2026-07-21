@@ -184,6 +184,7 @@ public class AutoTrapPlus extends Module {
         double distance = mc.player.distanceTo(target);
 
         TrapPositions trap = getTrapPositions(target);
+        TrapSpan span = getSpan(target);
 
         info("Target: " + target.getName().getString());
         info("Distance: " + String.format("%.1f", distance));
@@ -195,11 +196,10 @@ public class AutoTrapPlus extends Module {
         info("East: " + trap.east().toShortString());
         info("South: " + trap.south().toShortString());
         info("West: " + trap.west().toShortString());
-        nfo("minX floor: " + minX);
-        info("maxX floor: " + maxX);
 
-        info("minZ floor: " + minZ);
-        info("maxZ floor: " + maxZ);
+        info("X Span: " + span.xSpan());
+        info("Z Span: " + span.zSpan());
+
 
 
         placeTrap(trap, target);
