@@ -1,6 +1,7 @@
 package com.example.addon.modules;
 
 import java.util.List;
+import java.util.ArrayList;
 
 import com.example.addon.AddonTemplate;
 import meteordevelopment.meteorclient.systems.modules.Module;
@@ -40,75 +41,172 @@ public class AutoTrapPlus extends Module {
     private TrapPositions getTrapPositions(LivingEntity target) {
         var box = target.getBoundingBox();
 
-        double centerX = (box.minX + box.maxX) / 2.0;
-        double centerZ = (box.minZ + box.maxZ) / 2.0;
-
-        BlockPos feet = BlockPos.ofFloored(centerX, box.minY, centerZ);
-        BlockPos head = BlockPos.ofFloored(centerX, box.maxY, centerZ);
-        BlockPos floor = feet.down();
-        BlockPos roof = head.up();
-        return new TrapPositions(
-            floor,
-            feet,
-            head,
-            roof,
-            head.north(),
-            head.south(),
-            head.east(),
-            head.west(),
-            box.minY,
-            box.maxY
-        );
-    }
-    public record TrapPositions(
-        BlockPos floor,
-        BlockPos feet,
-        BlockPos head,
-        BlockPos roof,
-
-        BlockPos north,
-        BlockPos south,
-        BlockPos east,
-        BlockPos west,
-
-        double minY,
-        double maxY
-    ){}
-    private TrapSpan getSpan(LivingEntity target) {
-        var box = target.getBoundingBox();
-
         int minX = (int) Math.floor(box.minX);
         int maxX = (int) Math.floor(box.maxX);
 
         int minZ = (int) Math.floor(box.minZ);
         int maxZ = (int) Math.floor(box.maxZ);
 
-        return new TrapSpan(
-            maxX - minX,
-            maxZ - minZ
+        double centerX = (box.minX + box.maxX) / 2.0;
+        double centerZ = (box.minZ + box.maxZ) / 2.0;
+
+        BlockPos feet = BlockPos.ofFloored(
+            centerX,
+            box.minY,
+            centerZ
+        );
+
+        BlockPos head = BlockPos.ofFloored(
+            centerX,
+            box.maxY,
+            centerZ
+        );
+
+        BlockPos floor = feet.down();
+        BlockPos roof = head.up();
+
+        return new TrapPositions(
+            minX,
+            maxX,
+            minZ,
+            maxZ,
+
+            floor,
+            feet,
+            head,
+            roof,
+
+            box.minY,
+            box.maxY
         );
     }
-    public record TrapSpan(
-        int xSpan,
-        int zSpan
+    public record TrapPositions(
+        int minX,
+        int maxX,
+
+        int minZ,
+        int maxZ,
+
+        BlockPos floor,
+        BlockPos feet,
+        BlockPos head,
+        BlockPos roof,
+
+        double minY,
+        double maxY
     ) {}
-    private List<BlockPos> getPlacementOrder(
-        TrapPositions trap,
-        LivingEntity target
-    ) {
-        return List.of(
-            trap.roof(),
+    private List<BlockPos> getNorthWall(TrapPositions trap) {
+        List<BlockPos> blocks = new java.util.ArrayList<>();
 
-            trap.north(),
-            trap.south(),
-            trap.east(),
-            trap.west(),
+        for (int x = trap.minX(); x <= trap.maxX(); x++) {
+            blocks.add(
+                new BlockPos(
+                    x,
+                    trap.head().getY(),
+                    trap.minZ() - 1
+                )
+            );
+        }
 
-            trap.floor()
-        );
-
+        return blocks;
     }
+    private List<BlockPos> getEastWall(TrapPositions trap) {
+        List<BlockPos> blocks = new java.util.ArrayList<>();
 
+        for (int z = trap.minZ(); z <= trap.maxZ(); z++) {
+            blocks.add(
+                new BlockPos(
+                    trap.maxX() + 1,
+                    trap.head().getY(),
+                    z
+                )
+            );
+        }
+
+        return blocks;
+    }
+    private List<BlockPos> getSouthWall(TrapPositions trap) {
+        List<BlockPos> blocks = new java.util.ArrayList<>();
+
+        for (int x = trap.minX(); x <= trap.maxX(); x++) {
+            blocks.add(
+                new BlockPos(
+                    x,
+                    trap.head().getY(),
+                    trap.maxZ() + 1
+                )
+            );
+        }
+
+        return blocks;
+    }
+    private List<BlockPos> getWestWall(TrapPositions trap) {
+        List<BlockPos> blocks = new java.util.ArrayList<>();
+
+        for (int z = trap.minZ(); z <= trap.maxZ(); z++) {
+            blocks.add(
+                new BlockPos(
+                    trap.minX() - 1,
+                    trap.head().getY(),
+                    z
+                )
+            );
+        }
+
+        return blocks;
+    }
+    private List<BlockPos> getFloor(TrapPositions trap) {
+        List<BlockPos> blocks = new java.util.ArrayList<>();
+
+        for (int x = trap.minX(); x <= trap.maxX(); x++) {
+            for (int z = trap.minZ(); z <= trap.maxZ(); z++) {
+                blocks.add(
+                    new BlockPos(
+                        x,
+                        trap.floor().getY(),
+                        z
+                    )
+                );
+            }
+        }
+
+        return blocks;
+    }
+    private List<BlockPos> getRoof(TrapPositions trap) {
+        List<BlockPos> blocks = new java.util.ArrayList<>();
+
+        for (int x = trap.minX(); x <= trap.maxX(); x++) {
+            for (int z = trap.minZ(); z <= trap.maxZ(); z++) {
+                blocks.add(
+                    new BlockPos(
+                        x,
+                        trap.roof().getY(),
+                        z
+                    )
+                );
+            }
+        }
+
+        return blocks;
+    }
+        private List<BlockPos> getPlacementOrder(
+            TrapPositions trap,
+            LivingEntity target
+        ) {
+            List<BlockPos> blocks = new ArrayList<>();
+
+            blocks.addAll(getRoof(trap));
+
+            blocks.addAll(getNorthWall(trap));
+            blocks.addAll(getSouthWall(trap));
+            blocks.addAll(getEastWall(trap));
+            blocks.addAll(getWestWall(trap));
+
+            blocks.addAll(getFloor(trap));
+
+            return blocks;
+
+        }
     @EventHandler
     private void onRender(Render3DEvent event) {
         LivingEntity target = getTarget();
@@ -120,26 +218,39 @@ public class AutoTrapPlus extends Module {
         renderTrap(event, trap);
     }
     private void renderTrap(Render3DEvent event, TrapPositions trap) {
-        //Floor = Green
-        renderBlock(event, trap.floor(),
-            new Color(0, 255, 0, 30),
-            new Color(0, 255, 0, 255));
-
-        //Roof = Red
-        renderBlock(event, trap.roof(),
-            new Color(255, 0, 0, 30),
-            new Color(255, 0, 0, 255));
-
-        // Sides = Yellow
         Color sideFill = new Color(255, 255, 0, 30);
         Color sideLine = new Color(255, 255, 0, 255);
+        Color roofFill = new Color(255, 0, 0, 30);
+        Color roofLine = new Color(255, 0, 0, 255);
+        Color floorFill= new Color(0, 255, 0, 30);
+        Color floorLine = new Color(0, 255, 0, 255);
 
-        renderBlock(event, trap.north(), sideFill, sideLine);
-        renderBlock(event, trap.south(), sideFill, sideLine);
-        renderBlock(event, trap.east(), sideFill, sideLine);
-        renderBlock(event, trap.west(), sideFill, sideLine);
+        for (BlockPos pos : getNorthWall(trap)) {
+            renderBlock(event, pos, sideFill, sideLine);
+        }
+        for (BlockPos pos : getSouthWall(trap)) {
+            renderBlock(event, pos, sideFill, sideLine);
+        }
+        for (BlockPos pos : getEastWall(trap)) {
+            renderBlock(event, pos, sideFill, sideLine);
+        }
+        for (BlockPos pos : getWestWall(trap)) {
+            renderBlock(event, pos, sideFill, sideLine);
+        }
+        for (BlockPos pos : getRoof(trap)) {
+            renderBlock(event, pos, roofFill, roofLine);
+        }
+        for (BlockPos pos : getFloor(trap)) {
+            renderBlock(event, pos, floorFill, floorLine);
+        }
+
     }
-    private void renderBlock(Render3DEvent event, BlockPos pos, Color side, Color line) {
+    private void renderBlock(
+        Render3DEvent event,
+        BlockPos pos,
+        Color side,
+        Color line
+    ) {
         event.renderer.box(
             pos,
             side,
@@ -150,14 +261,7 @@ public class AutoTrapPlus extends Module {
     }
     private void placeTrap(TrapPositions trap, LivingEntity target) {
         for (BlockPos pos : getPlacementOrder(trap, target)) {
-            place(trap.roof());
-
-            place(trap.north());
-            place(trap.south());
-            place(trap.east());
-            place(trap.west());
-
-            place(trap.floor());
+            place(pos);
         }
     }
     private void place(BlockPos pos) {
@@ -170,8 +274,6 @@ public class AutoTrapPlus extends Module {
                 true
             );
         }
-
-
     @Override
     public void onActivate() {
         LivingEntity target = getTarget();
@@ -181,26 +283,18 @@ public class AutoTrapPlus extends Module {
             return;
         }
 
-        double distance = mc.player.distanceTo(target);
-
         TrapPositions trap = getTrapPositions(target);
-        TrapSpan span = getSpan(target);
+
+        double distance = mc.player.distanceTo(target);
 
         info("Target: " + target.getName().getString());
         info("Distance: " + String.format("%.1f", distance));
-        info("Box minY: " + trap.minY());
-        info("Box maxY: " + trap.maxY());
-        info("Floor: " + trap.floor().toShortString());
-        info("Roof: " + trap.roof().toShortString());
-        info("North: " + trap.north().toShortString());
-        info("East: " + trap.east().toShortString());
-        info("South: " + trap.south().toShortString());
-        info("West: " + trap.west().toShortString());
 
-        info("X Span: " + span.xSpan());
-        info("Z Span: " + span.zSpan());
+        info("minX: " + trap.minX());
+        info("maxX: " + trap.maxX());
 
-
+        info("minZ: " + trap.minZ());
+        info("maxZ: " + trap.maxZ());
 
         placeTrap(trap, target);
     }
