@@ -5,15 +5,19 @@ import java.util.ArrayList;
 
 import com.example.addon.AddonTemplate;
 import meteordevelopment.meteorclient.systems.modules.Module;
-import meteordevelopment.meteorclient.settings.EnumSetting;
 import meteordevelopment.meteorclient.settings.Setting;
+import meteordevelopment.meteorclient.settings.EnumSetting;
+import meteordevelopment.meteorclient.settings.BoolSetting;
 import meteordevelopment.meteorclient.settings.DoubleSetting;
+import meteordevelopment.meteorclient.settings.IntSetting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.events.render.Render3DEvent;
 import meteordevelopment.meteorclient.renderer.ShapeMode;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.world.BlockUtils;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
+import meteordevelopment.meteorclient.events.world.TickEvent;
+import meteordevelopment.meteorclient.systems.friends.Friends;
 import meteordevelopment.orbit.EventHandler;
 
 import net.minecraft.item.Items;
@@ -21,6 +25,7 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
 
 public class AutoTrapPlus extends Module {
     public AutoTrapPlus() {
@@ -35,7 +40,7 @@ public class AutoTrapPlus extends Module {
     private final Setting<TargetMode> targetMode = sgGeneral.add(
         new EnumSetting.Builder<TargetMode>()
             .name("target-mode")
-            .defaultValue(TargetMode.Hostile)
+            .defaultValue(TargetMode.Players)
             .build()
     );
     private TrapPositions getTrapPositions(LivingEntity target) {
@@ -189,24 +194,35 @@ public class AutoTrapPlus extends Module {
 
         return blocks;
     }
-        private List<BlockPos> getPlacementOrder(
-            TrapPositions trap,
-            LivingEntity target
-        ) {
-            List<BlockPos> blocks = new ArrayList<>();
+    private List<BlockPos> getPlacementOrder(
+        TrapPositions trap,
+        LivingEntity target
 
-            blocks.addAll(getRoof(trap));
+    ) {
+        Vec3d v = target.getVelocity();
+        double absX = Math.abs(v.x);
+        double absY = Math.abs(v.y);
+        double absZ = Math.abs(v.z);
+        List<BlockPos> blocks = new ArrayList<>();
 
-            blocks.addAll(getNorthWall(trap));
-            blocks.addAll(getSouthWall(trap));
+        blocks.addAll(getRoof(trap));
+        if (v.x > 0) {
             blocks.addAll(getEastWall(trap));
-            blocks.addAll(getWestWall(trap));
-
-            blocks.addAll(getFloor(trap));
-
-            return blocks;
-
         }
+        else {
+            blocks.addAll(getWestWall(trap));
+        }
+        if (v.z > 0) {
+            blocks.addAll(getSouthWall(trap));
+        }
+        else {
+            blocks.addAll(getNorthWall(trap));
+        }
+        blocks.addAll(getFloor(trap));
+
+        return blocks;
+
+    }
     @EventHandler
     private void onRender(Render3DEvent event) {
         LivingEntity target = getTarget();
@@ -265,50 +281,74 @@ public class AutoTrapPlus extends Module {
         }
     }
     private void place(BlockPos pos) {
-            BlockUtils.place(
+        if (!mc.world.getBlockState(pos).isAir()) return;
+        if (!mc.world.getBlockState(pos).isReplaceable()) return;
+        BlockUtils.place(
                 pos,
                 InvUtils.findInHotbar(Items.OBSIDIAN),
-                true,
+                false,
                 100,
                 true,
                 true
             );
         }
-    @Override
-    public void onActivate() {
+    @EventHandler
+    private void onTick(TickEvent.Pre event) {
         LivingEntity target = getTarget();
 
-        if (target == null) {
-            info("No target found.");
-            return;
-        }
+        if (target == null) return;
 
         TrapPositions trap = getTrapPositions(target);
 
-        double distance = mc.player.distanceTo(target);
-
-        info("Target: " + target.getName().getString());
-        info("Distance: " + String.format("%.1f", distance));
-
-        info("minX: " + trap.minX());
-        info("maxX: " + trap.maxX());
-
-        info("minZ: " + trap.minZ());
-        info("maxZ: " + trap.maxZ());
-
         placeTrap(trap, target);
+    }
+    @Override
+    public void onActivate() {
+        info("AutoTrap+ enabled");
+        LivingEntity target = getTarget();
+        if (target == null) return;
+
+        Vec3d v = target.getVelocity();
+
+        //Vec3d predictedPos = target.getPos().add(
+        //    v.multiply(predictionTicks.get())
+        //    v.multiply(predictionTicks.get())
+        //);
+
+        //info("Velocity X: " + String.format("%.2f", v.x));
+        //info("Velocity Y: " + String.format("%.2f", v.y));
+        //info("Velocity Z: " + String.format("%.2f", v.z));
+
+        //info("Current: " + target.getBlockPos().toShortString());
+        //info("Predicted: " + BlockPos.ofFloored(predictedPos).toShortString());
     }
     public enum TargetMode {
         Players,
         Hostile,
         All
     }
+    private final Setting<Integer> predictionTicks = sgGeneral.add(
+        new IntSetting.Builder()
+            .name("prediction-ticks")
+            .description("How many Ticks ahead to predict Movement")
+            .defaultValue(3)
+            .min(1)
+            .sliderMax(10)
+            .build()
+    );
     private final Setting<Double> range = sgGeneral.add(
         new DoubleSetting.Builder()
             .name("range")
             .defaultValue(5)
             .min(1)
-            .sliderMax(20)
+            .sliderMax(10)
+            .build()
+    );
+    private final Setting<Boolean> trapFriends = sgGeneral.add(
+        new BoolSetting.Builder()
+            .name("trap-friends")
+            .description("Allows trapping friends.")
+            .defaultValue(false)
             .build()
     );
     private LivingEntity getTarget() {
@@ -317,11 +357,16 @@ public class AutoTrapPlus extends Module {
 
         for (var entity : mc.world.getEntities()) {
             if (!(entity instanceof LivingEntity living)) continue;
-
+            if (!living.isAlive()) continue;
             if (entity == mc.player) continue;
+            if (entity instanceof PlayerEntity player) {
+                if (!trapFriends.get()
+                    && Friends.get().isFriend(player)) {
+                    continue;
+                }
+            }
 
             if (!matchesTarget(living)) continue;
-
             double distance = mc.player.distanceTo(living);
 
             if (distance > range.get()) continue;
