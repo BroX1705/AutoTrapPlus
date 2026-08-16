@@ -197,31 +197,61 @@ public class AutoTrapPlus extends Module {
     private List<BlockPos> getPlacementOrder(
         TrapPositions trap,
         LivingEntity target
-
     ) {
         Vec3d v = target.getVelocity();
-        double absX = Math.abs(v.x);
-        double absY = Math.abs(v.y);
-        double absZ = Math.abs(v.z);
+
+        double speed = Math.sqrt(v.x * v.x + v.z * v.z);
+
         List<BlockPos> blocks = new ArrayList<>();
 
-        blocks.addAll(getRoof(trap));
-        if (v.x > 0) {
+        if (speed > speedThreshold.get()) {
+
+            // Fluchtrichtung zuerst
+
+            if (v.x > 0) {
+                blocks.addAll(getEastWall(trap));
+            } else {
+                blocks.addAll(getWestWall(trap));
+            }
+
+            if (v.z > 0) {
+                blocks.addAll(getSouthWall(trap));
+            } else {
+                blocks.addAll(getNorthWall(trap));
+            }
+
+            // Dann Dach + Boden
+
+            blocks.addAll(getRoof(trap));
+            blocks.addAll(getFloor(trap));
+
+            // Danach die restlichen Seiten
+
+            if (v.x > 0) {
+                blocks.addAll(getWestWall(trap));
+            } else {
+                blocks.addAll(getEastWall(trap));
+            }
+
+            if (v.z > 0) {
+                blocks.addAll(getNorthWall(trap));
+            } else {
+                blocks.addAll(getSouthWall(trap));
+            }
+        }
+        else {
+            blocks.addAll(getRoof(trap));
+
             blocks.addAll(getEastWall(trap));
-        }
-        else {
             blocks.addAll(getWestWall(trap));
-        }
-        if (v.z > 0) {
+
             blocks.addAll(getSouthWall(trap));
-        }
-        else {
             blocks.addAll(getNorthWall(trap));
+
+            blocks.addAll(getFloor(trap));
         }
-        blocks.addAll(getFloor(trap));
 
         return blocks;
-
     }
     @EventHandler
     private void onRender(Render3DEvent event) {
@@ -327,8 +357,8 @@ public class AutoTrapPlus extends Module {
         Hostile,
         All
     }
-    private final Setting<Integer> predictionTicks = sgGeneral.add(
-        new IntSetting.Builder()
+    private final Setting<Double> predictionTicks = sgGeneral.add(
+        new DoubleSetting.Builder()
             .name("prediction-ticks")
             .description("How many Ticks ahead to predict Movement")
             .defaultValue(3)
@@ -336,8 +366,17 @@ public class AutoTrapPlus extends Module {
             .sliderMax(10)
             .build()
     );
-    private final Setting<Double> range = sgGeneral.add(
+    private final Setting<Double> speedThreshold = sgGeneral.add(
         new DoubleSetting.Builder()
+            .name("speed-threshold")
+            .description("Minimal Squared Speed Value, at which the AutoTrap will switch to Prediction Mode")
+            .defaultValue(0.15)
+            .min(0.1)
+            .sliderMax(5)
+            .build()
+    );
+    private final Setting<Integer> range = sgGeneral.add(
+        new IntSetting.Builder()
             .name("range")
             .defaultValue(5)
             .min(1)
